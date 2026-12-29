@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbor Supply Co. — Web Components demo</title>
+    <style>
+      body {
+        margin: 0;
+        background: var(--aic-ground, #faf7f2);
+        color: var(--aic-ink, #1f1b16);
+        font-family: system-ui, sans-serif;
+      }
+
+      main {
+        display: grid;
+        gap: 20px;
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 32px 20px 80px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(28px, 4vw, 40px);
+        letter-spacing: -0.02em;
+      }
+
+      p {
+        margin: 0;
+        color: var(--aic-muted, #5c554c);
+      }
+
+      aiconnect-chat {
+        --aic-inline-height: 560px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Store assistant (Web Components)</h1>
+      <p>
+        The same dummy Harbor Supply store assistant as the React page, here as <code>&lt;aiconnect-chat&gt;</code>
+        from the jsDelivr script. Its tools are attached below with the element's <code>tools</code> property, so no
+        MCP server is needed.
+      </p>
+      <aiconnect-chat
+        variant="inline"
+        heading="Store assistant"
+        placeholder="A warm blanket under $100"
+        credit
+        system="You help visitors of Harbor Supply Co., a small outdoor store. Always call search_products before recommending a product, and call get_order_status before saying where an order is. Only state prices, stock and order details that a tool returned. If a tool finds nothing, say so plainly."
+        suggestions='["Do you have a warm blanket under $100?", "Where is my order HS-1042?"]'
+        tool-labels='{"search_products": "Searching the catalog", "get_order_status": "Looking up the order"}'
+      ></aiconnect-chat>
+      <p>
+        <a href="/">Open the React version</a> · Dummy store: every product and order is made up.
+      </p>
+    </main>
+
+    <script>
+      const PRODUCTS = [
+        { name: 'Trailhead Daypack', price: 78, blurb: 'A 20 litre pack for day walks, with a padded laptop sleeve.' },
+        { name: 'Camp Kettle', price: 34, blurb: 'A 900 ml hard-anodised kettle that nests with a two-cup pot.' },
+        { name: 'Wool Blanket', price: 96, blurb: 'A machine-washable lambswool blanket, 130 by 180 cm.' },
+        { name: 'Enamel Mug', price: 16, blurb: 'A 350 ml enamel mug for coffee at the camp or the desk.' },
+      ];
+      const ORDERS = {
+        'HS-1042': { status: 'shipped', item: 'Wool Blanket', eta: '2 January 2027' },
+        'HS-1043': { status: 'packing', item: 'Camp Kettle, Enamel Mug', eta: '31 December 2026' },
+        'HS-1044': { status: 'delivered', item: 'Trailhead Daypack', eta: 'Delivered 26 December 2026' },
+      };
+
+      // Attach tools before the script loads so <aiconnect-chat> picks them up when defined.
+      const chat = document.querySelector('aiconnect-chat');
+      chat.tools = {
+        async listTools() {
+          return [
+            {
+              name: 'search_products',
+              description: 'Find products in the Harbor Supply catalog by words and maximum price in US dollars.',
+              inputSchema: {
+                type: 'object',
+                properties: {
+                  query: { type: 'string', description: 'Words to look for in a product name or description' },
+                  maxPrice: { type: 'number', description: 'Highest price in US dollars' },
+                },
+              },
+            },
+            {
+              name: 'get_order_status',
+              description: 'Look up one Harbor Supply order by its order number, such as HS-1042.',
+              inputSchema: {
+                type: 'object',
+                properties: { orderId: { type: 'string', description: 'The order number, such as HS-1042' } },
+                required: ['orderId'],
+              },
+            },
+          ];
+        },
+        async callTool(name, args) {
+          if (name === 'search_products') {
+            const query = typeof args.query === 'string' ? args.query.toLowerCase() : null;
+            const maxPrice = typeof args.maxPrice === 'number' ? args.maxPrice : Infinity;
+            const matches = PRODUCTS.filter(
+              (product) => product.price <= maxPrice
+                && (!query || `${product.name} ${product.blurb}`.toLowerCase().includes(query)),
+            );
+            return JSON.stringify(matches);
+          }
+          if (name === 'get_order_status') {
+            const orderId = typeof args.orderId === 'string' ? args.orderId.toUpperCase() : '';
+            const order = ORDERS[orderId];
+            return JSON.stringify(order ? { orderId, ...order } : { orderId, found: false });
+          }
+          throw new Error(`Unknown tool ${name}`);
+        },
+      };
+    </script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1/dist/aiconnect-elements.js"
+      defer
+    ></script>
+  </body>
+</html>
